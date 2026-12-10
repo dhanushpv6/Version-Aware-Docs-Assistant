@@ -59,3 +59,37 @@ def test_sources_require_licence(tmp_path):
     bad.write_text(json.dumps([{"product": "p", "version": "1", "url": "u", "licence": " "}]))
     with pytest.raises(ValueError):
         load_sources(bad)
+
+
+def test_parse_html_tracks_sections_and_skips_boilerplate():
+    from app.ingestion.parse import parse_html
+
+    html = (
+        "<nav>menu</nav><h1>Config</h1><p>Intro text.</p>"
+        "<h2>Timeout</h2><p>Default is 30 seconds.</p><script>x=1</script>"
+        "<footer>copyright</footer>"
+    )
+    sections = parse_html(html)
+    assert [s.title for s in sections] == ["Config", "Timeout"]
+    assert "30 seconds" in sections[1].text
+    assert all("menu" not in s.text and "x=1" not in s.text for s in sections)
+
+
+def test_chunk_sections_keeps_section_titles():
+    from app.ingestion.chunk import chunk_sections
+    from app.ingestion.parse import Section
+
+    sections = [Section("A", "alpha " * 100), Section("B", "beta " * 100)]
+    chunks = chunk_sections(
+        sections, product="p", version="1", document="d", size=200, overlap=20
+    )
+    assert {c.section for c in chunks} == {"A", "B"}
+    assert [c.chunk_index for c in chunks] == list(range(len(chunks)))
+
+
+def test_robots_rules():
+    from app.ingestion.fetcher import is_allowed
+
+    robots = "User-agent: *\nDisallow: /private/\n"
+    assert is_allowed(robots, "https://example.com/docs/a")
+    assert not is_allowed(robots, "https://example.com/private/a")

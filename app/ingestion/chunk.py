@@ -42,3 +42,24 @@ def chunk_text(
             break
         start = end - overlap
     return chunks
+
+
+def chunk_sections(
+    sections,
+    *,
+    product: str,
+    version: str,
+    document: str,
+    size: int = 900,
+    overlap: int = 120,
+) -> list[Chunk]:
+    """Chunk each section separately so every chunk keeps its section title."""
+    chunks: list[Chunk] = []
+    for section in sections:
+        for chunk in chunk_text(
+            section.text, size, overlap,
+            product=product, version=version, document=document, section=section.title,
+        ):
+            chunk.chunk_index = len(chunks)
+            chunks.append(chunk)
+    return chunks
